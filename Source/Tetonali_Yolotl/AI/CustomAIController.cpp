@@ -2,8 +2,6 @@
 
 
 #include "AI/CustomAIController.h"
-
-#include "Tetonali_YolotlCharacter.h"
 #include "Components/StateTreeAIComponent.h"
 #include "TimerManager.h"
 #include "Perception/AIPerceptionComponent.h"
@@ -13,38 +11,37 @@ ACustomAIController::ACustomAIController()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	
-	// Crea el componente que ejecuta el StateTree.
+	// Creating the StateTree AI Component
 	StateTreeAIComponent = CreateDefaultSubobject<UStateTreeAIComponent>("StateTreeAIComponent");
-
-	// Crea el componente de percepcion y la configuracion de vista.
+	
+	// Creating the AIPerception Component and its configuration of the Sight
 	AIPerception = CreateDefaultSubobject<UAIPerceptionComponent>("AIPerception");
 	SightConfig = CreateDefaultSubobject<UAISenseConfig_Sight>("SightConfig");
-
-	// Que tan lejos ve, a que distancia lo pierde y el angulo del cono de vision.
 	SightConfig->SightRadius = 2000.0f;
 	SightConfig->LoseSightRadius = 2500.0f;
 	SightConfig->PeripheralVisionAngleDegrees = 180.0f;
-
-	// Detecta a cualquier actor, sin importar su equipo.
 	SightConfig->DetectionByAffiliation.bDetectEnemies = true;
 	SightConfig->DetectionByAffiliation.bDetectNeutrals = true;
 	SightConfig->DetectionByAffiliation.bDetectFriendlies = true;
-
-	// Registra el sentido de vista y usa este componente como la percepcion del controller.
+	
+	// Registers the Sight as the AIPerception sense for the Controller
 	AIPerception->ConfigureSense(*SightConfig);
 	SetPerceptionComponent(*AIPerception);
 }
 
+//Setter for the ID Affiliation Team
 void ACustomAIController::SetGenericTeamId(const FGenericTeamId& NewTeamID)
 {
 	TeamID = NewTeamID.GetId();
 }
 
+//Getter for the ID Affiliation Team
 FGenericTeamId ACustomAIController::GetGenericTeamId() const
 {
 	return FGenericTeamId(TeamID);
 }
 
+//Getter for the Attitude of the Other Actor registered
 ETeamAttitude::Type ACustomAIController::GetTeamAttitudeTowards(const AActor& Other) const
 {
 	//1. We get the ID of the current AIController and returns a Neutral Attitude if the ID represents "NoTeam"
@@ -77,11 +74,13 @@ ETeamAttitude::Type ACustomAIController::GetTeamAttitudeTowards(const AActor& Ot
 	return (MyTeamId == OtherTeamId) ? ETeamAttitude::Friendly : ETeamAttitude::Hostile;
 }
 
+//Getter for the count of nearby Allies
 int32 ACustomAIController::GetNearbyAllyCount() const
 {
 	return NearbyAllies.Num();
 }
 
+////Getter for the count of nearby Enemies
 int32 ACustomAIController::GetNearbyEnemyCount() const
 {
 	return NearbyEnemies.Num();
@@ -91,13 +90,14 @@ void ACustomAIController::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	// Escucha el evento de percepcion: se dispara cuando el jugador entra o sale de la vista.
+	//Listener for the Perception Event, its triggered when the player is in out of sight
 	if (AIPerception)
 	{
 		AIPerception->OnTargetPerceptionUpdated.AddDynamic(this, &ACustomAIController::HandleTargetPerceptionUpdated);
 	}
 }
 
+//Handles the Actor perceived and its Team ID Affiliation
 void ACustomAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus)
 {
 	//1. If the actor is the actor itself, return
@@ -129,7 +129,7 @@ void ACustomAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimul
 	const FGenericTeamId MyId = GetGenericTeamId();
 	const FGenericTeamId OtherId = FGenericTeamId::GetTeamIdentifier(Actor);
 
-	//Debugging
+	//Debugging-----------------------------------------------------------------------------
 	/*const FString Msg = FString::Printf(
 		TEXT("[%s] Sensed %s (MyTeam=%d, OtherTeam=%d, Att=%d) | Allies: %d | Enemies: %d"),
 		*GetName(),
@@ -148,9 +148,9 @@ void ACustomAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimul
 	}*/
 }
 
+// Executes when the sight time is over and loses the player.
 void ACustomAIController::ClearPlayerSight()
 {
-	// Paso el tiempo de gracia sin volver a verlo: ahora si se pierde.
 	TargetActor = nullptr;
 	bHasTarget = false;
 }
@@ -162,11 +162,14 @@ void ACustomAIController::Tick(float DeltaSeconds)
 	RefreshNearbyAgentDistances();
 }
 
+// Refreshes the information of the FNearbyAgentData struct
 void ACustomAIController::UpdateNearbyAgentList(AActor* Actor, bool bSensed)
 {
+	//1. Declares the neccesary variables.
 	const ETeamAttitude::Type Attitude = GetTeamAttitudeTowards(*Actor);
 	TArray<FNearbyAgentData>* TargetArray = nullptr;
 
+	//2. Adds the TargetArray to its corresponding Team depending on the ID.
 	if (Attitude == ETeamAttitude::Friendly)
 	{
 		TargetArray = &NearbyAllies;
@@ -176,7 +179,7 @@ void ACustomAIController::UpdateNearbyAgentList(AActor* Actor, bool bSensed)
 		TargetArray = &NearbyEnemies;
 	}
 
-	// Remove from both lists first to avoid duplicates or stale entries.
+	//3. Remove from both lists first to avoid duplicates or stale entries.
 	NearbyAllies.RemoveAll([Actor](const FNearbyAgentData& Entry)
 	{
 		return Entry.Agent == Actor || !IsValid(Entry.Agent);
@@ -187,6 +190,7 @@ void ACustomAIController::UpdateNearbyAgentList(AActor* Actor, bool bSensed)
 		return Entry.Agent == Actor || !IsValid(Entry.Agent);
 	});
 
+	//4. Adds/Updates the information of the Struct (Actor, Attitude and Distance)
 	if (bSensed && TargetArray)
 	{
 		APawn* ControlledPawn = GetPawn();
@@ -201,16 +205,20 @@ void ACustomAIController::UpdateNearbyAgentList(AActor* Actor, bool bSensed)
 	}
 }
 
+//Refreshes the specific Distance of the Struct for each actor
 void ACustomAIController::RefreshNearbyAgentDistances()
 {
+	//1. Gets the pawn of the AIController
 	APawn* ControlledPawn = GetPawn();
 	if (!ControlledPawn)
 	{
 		return;
 	}
 
+	//2. Gets the current location of the Pawn
 	const FVector MyLocation = ControlledPawn->GetActorLocation();
-
+	
+	//3. Creates a new Location of the pawn by removing the previous Distance value and adding a new one
 	auto UpdateArray = [&MyLocation](TArray<FNearbyAgentData>& List)
 	{
 		for (int32 i = List.Num() - 1; i >= 0; --i)
@@ -224,6 +232,7 @@ void ACustomAIController::RefreshNearbyAgentDistances()
 		}
 	};
 
+	//4. Updates the Array of Allies and Enemies with the new Location
 	UpdateArray(NearbyAllies);
 	UpdateArray(NearbyEnemies);
 }

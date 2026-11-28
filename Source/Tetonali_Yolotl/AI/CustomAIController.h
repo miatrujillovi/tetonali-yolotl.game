@@ -38,11 +38,11 @@ class TETONALI_YOLOTL_API ACustomAIController : public AAIController
 public:
 	ACustomAIController();
 	
-	// Percibe al jugador. Lo utiliza el Evaluator y el contexto EQS EQC_PlayerTarget.
+	// Perceives the player. Used on the Evalutor and EQContext_PlayerTarget
 	UFUNCTION(BlueprintPure, Category = "AI|Perception")
 	AActor* GetTargetActor() const { return TargetActor; }
-
-	// True mientras el NPC tiene al objetivo a la vista.
+	
+	// Getter: True as long as the TargetActor is on View
 	UFUNCTION(BlueprintPure, Category = "AI|Perception")
 	bool HasTarget() const { return bHasTarget; }
 	
@@ -55,51 +55,56 @@ public:
 	//Getter for the Attitude the AI should have towards certain affiliation.
 	virtual ETeamAttitude::Type GetTeamAttitudeTowards(const AActor& Other) const override;
 	
+	//List of nearby allies
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "AI|Perception")
 	TArray<FNearbyAgentData> NearbyAllies;
 
+	//List of nearby enemies
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "AI|Perception")
 	TArray<FNearbyAgentData> NearbyEnemies;
 
+	//Function to get amount of allies on scene
 	UFUNCTION(BlueprintCallable, Category = "AI|Perception")
 	int32 GetNearbyAllyCount() const;
 
+	//Function to get amount of enemies on scene
 	UFUNCTION(BlueprintCallable, Category = "AI|Perception")
 	int32 GetNearbyEnemyCount() const;
 	
 protected:
 	virtual void BeginPlay() override;
 	
-	// Se ejecuta cuando el jugador entra o sale del cono de vision.
+	//Executes when player goes in and out of the vision cone
 	UFUNCTION()
 	void HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus);
-
-	// Se ejecuta cuando termina el tiempo de gracia sin volver a ver al jugador.
+	
+	// Executes when Grace Time is over without seeing the player
 	void ClearPlayerSight();
 
-	// Componente que ejecuta el StateTree.
+	//Component that executes StateTree
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
 	TObjectPtr<UStateTreeAIComponent> StateTreeAIComponent;
-
-	// Componente de percepcion (los "sentidos" del NPC).
+	
+	//Component for the AIPerception
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI|Perception")
 	TObjectPtr<UAIPerceptionComponent> AIPerception;
-
-	// Configuracion del sentido de vista.
+	
+	//Configuration of the Sight Config for the AIPerception
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI|Perception")
 	TObjectPtr<UAISenseConfig_Sight> SightConfig;
-
-	// Segundos que espera antes de dar al jugador por perdido (evita que el NPC tiemble).
+	
+	//Amount of seconds of Grace given when the AI loses the player before losing it completly
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI|Perception", meta = (ClampMin = "0.0", UIMin = "0.0"))
 	float LoseSightGraceTime = 1.0f;
 
+	//Timer for the Grace Time
 	FTimerHandle LoseSightTimer;
 
-	// Ultimo objetivo percibido; se actualiza solo en OnTargetPerceptionUpdated.
+	//Last objective percevied by the OnTargetPerceptionUpdated
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "AI|Perception")
 	TObjectPtr<AActor> TargetActor = nullptr;
-
-	// True mientras el NPC ve al objetivo.
+	
+	//True as long as the TargetActor is on View
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "AI|Perception")
 	bool bHasTarget = false;
 	
@@ -109,7 +114,9 @@ protected:
 	
 	virtual void Tick(float DeltaSeconds) override;
 	
+	//Refreshes the information of the FNearbyAgentData struct
 	void UpdateNearbyAgentList(AActor* Actor, bool bSensed);
 	
+	//Refreshes the specific Distance of the Struct for each actor
 	void RefreshNearbyAgentDistances();
 };
