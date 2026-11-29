@@ -60,6 +60,7 @@ public:
 	TArray<TSubclassOf<ACharacter>> SpawnQueue;
 	TArray<TWeakObjectPtr<AActor>> AliveEnemies;
 	
+	//Timer to handle the spawns
 	FTimerHandle SpawnTimerHandle;
 	
 	void BuildShuffledSpawnQueue();
